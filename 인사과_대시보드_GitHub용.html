@@ -773,6 +773,15 @@ tr.ot-mh td{background:#E8EEF6;border-top:1px solid #D8DFE8;padding:9px 10px;fon
     </div>
   </div>
 
+<div class="overlay" id="wd-team-dl-overlay">
+  <div class="modal" style="width:360px">
+    <h3 id="wd-team-dl-title">👥 팀별 다운로드</h3>
+    <div style="font-size:12px;color:#9CA3AF;margin-bottom:10px">팀을 누르면 그 팀만 엑셀로 받아져요</div>
+    <div id="wd-team-dl-body" style="max-height:340px;overflow-y:auto;margin-bottom:14px"></div>
+    <div class="modal-actions"><button class="btn" onclick="document.getElementById('wd-team-dl-overlay').classList.remove('open')">닫기</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="wd-saved-list-overlay">
   <div class="modal" style="width:360px">
     <h3>📂 저장된 결과</h3>
@@ -841,8 +850,8 @@ tr.ot-mh td{background:#E8EEF6;border-top:1px solid #D8DFE8;padding:9px 10px;fon
           <div class="field" style="margin:0"><label>추가 공휴일 (쉼표로 구분, YYYY-MM-DD)</label><input type="text" id="wd-extra-holidays" placeholder="예: 2026-08-17" style="width:220px"></div>
           <button class="btn lime" onclick="calcWorkdays()">📊 계산하기</button>
           <button class="btn" onclick="openWdAdminImport()">🏷️ 확인표기 일괄입력</button>
-          <button class="btn" onclick="openWdCareImport()">👪 가족돌봄휴가 일괄입력</button>
           <button class="btn" onclick="wdExportExcel()">⬇ 엑셀 다운로드</button>
+          <button class="btn" onclick="wdOpenTeamDl('current')">👥 팀별 다운로드</button>
           <button class="btn" onclick="wdSaveResults()" style="border-color:#4338CA;color:#4338CA">💾 결과 저장</button>
           <button class="btn" onclick="wdOpenSavedList()">📂 저장된 결과 보기</button>
         </div>
@@ -7064,7 +7073,7 @@ function calcWorkdays(){
   wdLastResults={startStr:startStr, endStr:endStr, resultsByTeam:resultsByTeam};
 }
 
-async function wdBuildExcelWorkbook(mn, resultsByTeam){
+async function wdBuildExcelWorkbook(mn, resultsByTeam, sheetNameOverride){
   var wb=new ExcelJS.Workbook();
   var headerFill={type:'pattern',pattern:'solid',fgColor:{argb:'FF44546E'}};
   var noteFill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF3CD'}};
@@ -7074,7 +7083,7 @@ async function wdBuildExcelWorkbook(mn, resultsByTeam){
   Object.keys(TREATMENT_GROUPS).forEach(function(groupName){
     var teamNames=TREATMENT_GROUPS[groupName].filter(function(t){ return resultsByTeam[t]; });
     if(!teamNames.length) return;
-    var sheet=wb.addWorksheet(groupName.slice(0,28));
+    var sheet=wb.addWorksheet((sheetNameOverride||groupName).slice(0,28));
     sheet.columns=[
       {header:'소속',key:'group',width:20},
       {header:'성명',key:'name',width:10},
@@ -7088,7 +7097,7 @@ async function wdBuildExcelWorkbook(mn, resultsByTeam){
       var teamData=resultsByTeam[teamName];
       var blockStartRow=sheet.rowCount+1;
       teamData.rows.forEach(function(r){
-        var row=sheet.addRow({group:teamName,name:r.name,base:r.baseWeekdays,leave:r.uploadLeave||'',total:r.total,note:''});
+        var row=sheet.addRow({group:teamName,name:r.name,base:r.baseWeekdays,leave:r.uploadLeave||0,total:r.total,note:''});
         var noteCell=row.getCell('note'), parts=[];
         if(r.adminTag) parts.push({text:r.adminTag,font:{color:{argb:'FF2563EB'},bold:true}});
         if(r.note) parts.push({text:(r.adminTag?'\n':'')+r.note,font:{color:{argb:'FF444444'},bold:false}});
@@ -7099,7 +7108,7 @@ async function wdBuildExcelWorkbook(mn, resultsByTeam){
       if(blockEndRow>blockStartRow) sheet.mergeCells(blockStartRow,1,blockEndRow,1);
       groupTotal+=teamData.total;
     });
-    var totalRow=sheet.addRow({group:'',name:'전체 합계',base:'',leave:'',total:Math.round(groupTotal*1000)/1000,note:''});
+    var totalRow=sheet.addRow({group:'',name:(sheetNameOverride?'합계':'전체 합계'),base:'',leave:'',total:Math.round(groupTotal*1000)/1000,note:''});
     totalRow.font={bold:true};
 
     sheet.getRow(1).eachCell(function(cell){
@@ -7134,6 +7143,38 @@ async function wdExportExcel(){
   var mn=(start.getMonth()+1)+'월';
   var wb=await wdBuildExcelWorkbook(mn, wdLastResults.resultsByTeam);
   await wdDownloadWorkbook(wb, mn+'_치료과_근무일수_통계.xlsx');
+}
+
+// 팀별 다운로드: 계산 결과(current) 또는 저장본(월)에서 팀 하나만 골라 엑셀로 받기
+var wdTeamDlSource='current';
+function wdGetResultsBySource(src){
+  if(src==='current') return wdLastResults?{results:wdLastResults.resultsByTeam,mn:(new Date(wdLastResults.startStr).getMonth()+1)+'월',key:(new Date(wdLastResults.startStr).getMonth()+1)+'월'}:null;
+  var rows=(data.workdaysSaved||[]).filter(function(r){return r.month===src;});
+  var res={};
+  rows.forEach(function(r){ try{ var p=JSON.parse(r.dataJson); Object.keys(p).forEach(function(t){res[t]=p[t];}); }catch(e){} });
+  if(!Object.keys(res).length) return null;
+  return {results:res,mn:src.split('-')[1]+'월',key:src};
+}
+function wdOpenTeamDl(src){
+  var info=wdGetResultsBySource(src);
+  if(!info){ alert(src==='current'?'먼저 계산하기를 눌러주세요':'저장된 데이터를 찾지 못했어요'); return; }
+  wdTeamDlSource=src;
+  var teams=[];
+  Object.keys(TREATMENT_GROUPS).forEach(function(g){ TREATMENT_GROUPS[g].forEach(function(t){ if(info.results[t]) teams.push(t); }); });
+  document.getElementById('wd-team-dl-title').textContent='👥 팀별 다운로드 ('+info.mn+')';
+  document.getElementById('wd-team-dl-body').innerHTML=teams.map(function(t){
+    var n=info.results[t].rows.length;
+    return "<div onclick=\"wdDownloadTeam('"+t+"')\" style='display:flex;align-items:center;justify-content:space-between;padding:.6rem .8rem;border:1px solid var(--gray-border);border-radius:8px;margin-bottom:6px;cursor:pointer'><span style='font-size:13px;font-weight:600;color:var(--navy)'>"+t+" <span style='font-weight:400;color:#9CA3AF'>"+n+"명</span></span><span style='font-size:11px;color:var(--text-muted)'>⬇ 다운로드</span></div>";
+  }).join('');
+  document.getElementById('wd-team-dl-overlay').classList.add('open');
+}
+async function wdDownloadTeam(team){
+  if(typeof ExcelJS==='undefined'){ alert('엑셀 라이브러리를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.'); return; }
+  var info=wdGetResultsBySource(wdTeamDlSource);
+  if(!info||!info.results[team]) return;
+  var one={}; one[team]=info.results[team];
+  var wb=await wdBuildExcelWorkbook(info.mn, one, team);
+  await wdDownloadWorkbook(wb, info.key+'_'+team+'_근무일수.xlsx');
 }
 
 async function wdSaveResults(){
@@ -7183,7 +7224,8 @@ function wdOpenSavedList(){
       var label=parts[0]+'년 '+parseInt(parts[1])+'월';
       return "<div style='display:flex;align-items:center;justify-content:space-between;padding:.7rem .9rem;border:1px solid var(--gray-border);border-radius:8px;margin-bottom:6px'>"+
         "<span onclick=\"wdDownloadSavedMonth('"+m+"')\" style='cursor:pointer;font-size:13px;font-weight:600;color:var(--navy);flex:1'>📄 "+label+"</span>"+
-        "<span onclick=\"wdDownloadSavedMonth('"+m+"')\" style='cursor:pointer;font-size:11px;color:var(--text-muted);margin-right:10px'>⬇ 다운로드</span>"+
+        "<span onclick=\"wdDownloadSavedMonth('"+m+"')\" style='cursor:pointer;font-size:11px;color:var(--text-muted);margin-right:10px'>⬇ 통합</span>"+
+        "<span onclick=\"wdOpenTeamDl('"+m+"')\" style='cursor:pointer;font-size:11px;color:var(--text-muted);margin-right:10px'>👥 팀별</span>"+
         "<button onclick=\"wdDeleteSavedMonth('"+m+"')\" style='background:#FEE2E2;color:#991B1B;border:none;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-family:inherit'>🗑 삭제</button>"+
       "</div>";
     }).join('');
