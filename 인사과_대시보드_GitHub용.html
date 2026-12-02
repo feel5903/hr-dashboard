@@ -545,16 +545,17 @@ tr.ot-mh td{background:#E8EEF6;border-top:1px solid #D8DFE8;padding:9px 10px;fon
     <input type="hidden" id="sl-staff-id">
     <div id="staff-leave-list" style="margin-bottom:14px;max-height:220px;overflow-y:auto"></div>
     <div style="border-top:1px solid var(--gray-border);padding-top:12px">
-      <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px">+ 새 휴가 추가</div>
+      <div id="sl-form-title" style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px">+ 새 휴가 추가</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
         <div class="field" style="margin:0"><label>종류</label>
-          <select id="sl-type" onchange="toggleSlHours()"><option>출산휴가</option><option>육아휴직</option><option>안식휴가</option><option>병가</option><option>난임휴가</option><option>육아기 근로단축</option><option>임신기 근로단축</option><option>가족돌봄휴직(단축근무)</option><option>기타</option></select>
+          <select id="sl-type" onchange="toggleSlHours()"><option>출산휴가</option><option>육아휴직</option><option>안식휴가</option><option>병가</option><option>난임휴가</option><option>육아기 근로단축</option><option>임신기 근로단축</option><option>가족돌봄휴직(단축근무)</option><option>단축근무(요일지정)</option><option>가족돌봄휴가</option><option>기타</option></select>
         </div>
         <div class="field" style="margin:0" id="sl-hours-field"><label>주당 근무시간</label><input type="number" id="sl-hours" placeholder="예: 30" step="0.5"></div>
+        <div class="field" style="margin:0;display:none" id="sl-days-field"><label>쉬는 요일 (근무일수에서 빠짐)</label><div style="display:flex;gap:10px;padding-top:6px;font-size:13px"><label style="display:flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" class="sl-wd" value="월">월</label><label style="display:flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" class="sl-wd" value="화">화</label><label style="display:flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" class="sl-wd" value="수">수</label><label style="display:flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" class="sl-wd" value="목">목</label><label style="display:flex;gap:3px;align-items:center;font-weight:400"><input type="checkbox" class="sl-wd" value="금">금</label></div></div>
         <div class="field" style="margin:0"><label>시작일</label><input type="date" id="sl-start"></div>
         <div class="field" style="margin:0"><label>종료일</label><input type="date" id="sl-end"></div>
       </div>
-      <button class="btn lime" onclick="addStaffLeave()" style="width:100%">💾 이 휴가 저장</button>
+      <div style="display:flex;gap:8px"><button class="btn" id="sl-cancel-btn" onclick="cancelEditLeave()" style="display:none">취소</button><button class="btn lime" id="sl-save-btn" onclick="addStaffLeave()" style="flex:1">💾 이 휴가 저장</button></div>
     </div>
     <div class="modal-actions"><button class="btn" onclick="closeStaffLeaveModal()">닫기</button></div>
   </div>
@@ -5256,25 +5257,56 @@ function deleteNote(id){
 }
 
 // ── 직원 휴가 관리 ──
+var slEditId=null;
+function resetLeaveForm(){
+  slEditId=null;
+  document.getElementById("sl-type").value="출산휴가";
+  document.getElementById("sl-hours").value="";
+  setSlWeekdays("");
+  document.getElementById("sl-start").value=todayStr;
+  document.getElementById("sl-end").value=todayStr;
+  document.getElementById("sl-form-title").textContent="+ 새 휴가 추가";
+  document.getElementById("sl-save-btn").textContent="💾 이 휴가 저장";
+  document.getElementById("sl-cancel-btn").style.display="none";
+  toggleSlHours();
+}
+function cancelEditLeave(){ resetLeaveForm(); renderStaffLeaveList(document.getElementById("sl-staff-id").value); }
+function editStaffLeave(id){
+  var l=(data.staffLeaves||[]).find(function(x){return x.id===id;});
+  if(!l) return;
+  slEditId=id;
+  document.getElementById("sl-type").value=l.type;
+  document.getElementById("sl-hours").value=isWeekdayType(l.type)?"":(l.hours||"");
+  setSlWeekdays(isWeekdayType(l.type)?l.hours:"");
+  document.getElementById("sl-start").value=l.start||"";
+  document.getElementById("sl-end").value=l.end||"";
+  document.getElementById("sl-form-title").textContent="✏️ 휴가 수정";
+  document.getElementById("sl-save-btn").textContent="💾 수정 저장";
+  document.getElementById("sl-cancel-btn").style.display="";
+  toggleSlHours();
+  renderStaffLeaveList(l.staffId);
+}
 function openStaffLeaves(staffId){
   document.getElementById("sl-staff-id").value=staffId;
   var s=(data.staff||[]).find(function(x){return x.id===staffId;});
   document.getElementById("staff-leave-title").textContent=(s?s.name:"")+" 휴가 관리";
-  document.getElementById("sl-type").value="출산휴가";
-  document.getElementById("sl-hours").value="";
-  document.getElementById("sl-start").value=todayStr;
-  document.getElementById("sl-end").value=todayStr;
-  toggleSlHours();
+  resetLeaveForm();
   renderStaffLeaveList(staffId);
   document.getElementById("staff-leave-overlay").classList.add("open");
 }
 function isShortHourType(type){ return type==="육아기 근로단축"||type==="임신기 근로단축"||type==="가족돌봄휴직(단축근무)"; }
+function isWeekdayType(type){ return type==="단축근무(요일지정)"; }
+var SL_WD_NAMES=["일","월","화","수","목","금","토"];
+function getSlWeekdays(){ return Array.prototype.filter.call(document.querySelectorAll(".sl-wd"),function(c){return c.checked;}).map(function(c){return c.value;}).join(","); }
+function setSlWeekdays(v){ var a=(v||"").split(","); Array.prototype.forEach.call(document.querySelectorAll(".sl-wd"),function(c){c.checked=a.indexOf(c.value)>=0;}); }
 function toggleSlHours(){
   var type=document.getElementById("sl-type").value;
+  var df=document.getElementById("sl-days-field"); if(df) df.style.display=isWeekdayType(type)?"":"none";
   var field=document.getElementById("sl-hours-field");
   if(field) field.style.display=isShortHourType(type)?"":"none";
 }
 function closeStaffLeaveModal(){
+  slEditId=null;
   document.getElementById("staff-leave-overlay").classList.remove("open");
 }
 function calcLeaveDays(start,end){
@@ -5292,10 +5324,12 @@ function renderStaffLeaveList(staffId){
     var start=l.start||"",end=l.end||"";
     var isCurrent=todayStr>=start&&todayStr<=end;
     var days=calcLeaveDays(start,end);
-    var hoursLabel=(isShortHourType(l.type)&&l.hours)?" · 주"+l.hours+"시간":"";
-    return "<div style='display:flex;align-items:center;gap:8px;padding:.4rem .2rem;border-bottom:1px solid #f3f4f6'>"+
+    var hoursLabel=(isShortHourType(l.type)&&l.hours)?" · 주"+l.hours+"시간":(isWeekdayType(l.type)&&l.hours?" · "+l.hours.replace(/,/g,"·")+"요일":"");
+    var editing=(slEditId===l.id);
+    return "<div style='display:flex;align-items:center;gap:8px;padding:.4rem .2rem;border-bottom:1px solid #f3f4f6"+(editing?";background:#F7FEE7":"")+"'>"+
       "<span style='font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:"+(isCurrent?"#FEF3C7":"#F3F4F6")+";color:"+(isCurrent?"#92400E":"#6B7280")+";white-space:nowrap'>"+l.type+hoursLabel+(isCurrent?" · 진행중":"")+"</span>"+
       "<span style='flex:1;font-size:12px;color:var(--text)'>"+start+" ~ "+end+(days?" <span style='color:#9CA3AF'>("+days+"일)</span>":"")+"</span>"+
+      "<button onclick='editStaffLeave(\""+l.id+"\")' title='수정' style='background:none;border:none;cursor:pointer;font-size:12px'>✏️</button>"+
       "<button onclick='deleteStaffLeave(\""+l.id+"\")' style='background:none;border:none;color:#DC2626;cursor:pointer;font-size:12px'>✕</button>"+
     "</div>";
   }).join("");
@@ -5310,7 +5344,20 @@ async function addStaffLeave(){
   if(!start||!end){alert("시작일과 종료일을 입력해주세요");return;}
   if(end<start){alert("종료일이 시작일보다 빠를 수 없어요");return;}
   if(isShortHourType(type)&&!hours){alert("주당 근무시간을 입력해주세요");return;}
-  var nr={id:genId("sl"),staffId:staffId,staffName:s?s.name:"",type:type,start:start,end:end,hours:isShortHourType(type)?hours:""};
+  if(isWeekdayType(type)){ hours=getSlWeekdays(); if(!hours){alert("쉬는 요일을 하나 이상 선택해주세요");return;} }
+  if(slEditId){
+    var old=(data.staffLeaves||[]).find(function(x){return x.id===slEditId;});
+    if(old){
+      var upd={id:old.id,staffId:old.staffId,staffName:old.staffName,type:type,start:start,end:end,hours:(isShortHourType(type)||isWeekdayType(type))?hours:""};
+      var ok2=await updateRowSafe("staff_leaves",upd.id,[upd.id,upd.staffId,upd.staffName,upd.type,upd.start,upd.end,upd.hours]);
+      if(!ok2){alert("수정 저장에 실패했어요. 다시 시도해주세요");return;}
+      Object.assign(old,upd);
+      resetLeaveForm();
+      renderStaffLeaveList(staffId);
+      return;
+    }
+  }
+  var nr={id:genId("sl"),staffId:staffId,staffName:s?s.name:"",type:type,start:start,end:end,hours:(isShortHourType(type)||isWeekdayType(type))?hours:""};
   if(!data.staffLeaves) data.staffLeaves=[];
   var ok=await saveRowChecked("staff_leaves",[nr.id,nr.staffId,nr.staffName,nr.type,nr.start,nr.end,nr.hours],"휴가 기록");
   if(!ok) return;
@@ -5475,7 +5522,7 @@ function showLeavesByType(){
     var s=(data.staff||[]).find(function(x){return x.id===l.staffId;});
     return {name:l.staffName||(s?s.name:""),dept:s?s.dept:"",type:l.type,start:l.start,end:l.end};
   });
-  var typeOrder=['출산휴가','육아휴직','안식휴가','병가','기타'];
+  var typeOrder=['출산휴가','육아휴직','안식휴가','병가','가족돌봄휴가','기타'];
   var groups={};
   all.forEach(function(l){ if(!groups[l.type]) groups[l.type]=[]; groups[l.type].push(l); });
   var allTypes=typeOrder.concat(Object.keys(groups).filter(function(t){return typeOrder.indexOf(t)<0;}));
@@ -6927,7 +6974,9 @@ function computeMemberWorkdays(staff, periodStart, periodEnd, holidaySet){
       for(var i=0;i<leaves.length;i++){
         var lv=leaves[i];
         if(ds>=lv.start && ds<=lv.end){
-          var cand=isShortHourType(lv.type)?((parseFloat(lv.hours)||40)/40):0;
+          var cand;
+          if(isWeekdayType(lv.type)) cand=((lv.hours||"").split(",").indexOf(SL_WD_NAMES[d.getDay()])>=0)?0:1;
+          else cand=isShortHourType(lv.type)?((parseFloat(lv.hours)||40)/40):0;
           dayValue=Math.min(dayValue,cand);
         }
       }
@@ -6948,7 +6997,7 @@ function computeMemberWorkdays(staff, periodStart, periodEnd, holidaySet){
     if(lv.start<=twDateStr(effEnd)&&lv.end>=twDateStr(effStart)){
       var clipStart=lv.start>twDateStr(effStart)?lv.start:twDateStr(effStart);
       var clipEnd=lv.end<twDateStr(effEnd)?lv.end:twDateStr(effEnd);
-      var label=lv.type+' '+lv.start+'~'+lv.end+(isShortHourType(lv.type)?'(주'+lv.hours+'h)':'');
+      var label=lv.type+' '+lv.start+'~'+lv.end+(isShortHourType(lv.type)?'(주'+lv.hours+'h)':(isWeekdayType(lv.type)?'('+lv.hours+')':''));
       typesUsed[label]=true;
     }
   });
