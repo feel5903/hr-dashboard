@@ -3251,7 +3251,10 @@ var dfYear=null, dfCard='전체', dfQ=Promise.resolve(), dfBudgetRows=[];
 function dfQueue(fn){ writeBegin(); var run=dfQ.then(fn).catch(function(e){ try{console.error(e);}catch(_){} }).then(function(){ writeEnd(); }); dfQ=run; return run; }
 function dfLoadExpense(rows){
   return filterRows(rows,'dept_expense').map(function(r){
-    return {id:String(r.id),card:String(r.card===undefined||r.card===null?'':r.card).trim(),date:normalizeDateStr(r.date),item:String(r.item||''),vendor:String(r.vendor||''),detail:String(r.detail||''),amount:Number(String(r.amount===undefined||r.amount===null?'':r.amount).replace(/,/g,''))||0,note:String(r.note||'')};
+    var det=r.detail, amt=r.amount, isNum=function(v){ return v!==undefined&&v!==null&&/^[\d,]+$/.test(String(v).trim()); };
+    // 시트 1행의 detail/amount 제목 순서가 서로 바뀌어 있어도 숫자/글자로 알아서 바로잡음
+    if(!isNum(amt)&&isNum(det)){ var t=det; det=amt; amt=t; }
+    return {id:String(r.id),card:String(r.card===undefined||r.card===null?'':r.card).trim(),date:normalizeDateStr(r.date),item:String(r.item||''),vendor:String(r.vendor||''),detail:String(det===undefined||det===null?'':det),amount:Number(String(amt===undefined||amt===null?'':amt).replace(/,/g,''))||0,note:String(r.note||'')};
   });
 }
 function dfLoadBudget(rows){
@@ -3335,11 +3338,12 @@ function renderDeptFee(){
   cards.forEach(function(c){ dfExpOf(dfYear,c.card).forEach(function(x,i){ rows.push({x:x,no:i+1}); }); });
   if(dfCard!=='전체') rows=rows.filter(function(o){return o.x.card===dfCard;});
   else { rows.sort(function(a,b){ return (a.x.date||'').localeCompare(b.x.date||''); }); rows.forEach(function(o,i){ o.no=i+1; }); }
-  var th="padding:6px 8px;font-size:11px;background:var(--navy);color:#fff;text-align:center;white-space:nowrap";
-  html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--gray-border)'><thead><tr>"+
-    ["연번","사용날짜","카드","품명","사용처","사용내역","사용금액","비고",""].map(function(h){return "<th style='"+th+"'>"+h+"</th>";}).join('')+"</tr></thead><tbody>";
+  var COLS=[["연번","center","5%"],["사용날짜","left","10%"],["카드","center","7%"],["품명","left","8%"],["사용처","left","13%"],["사용내역","left","24%"],["사용금액","right","10%"],["비고","left","16%"],["","center","7%"]];
+  var th="padding:6px 8px;font-size:11px;background:var(--navy);color:#fff;white-space:nowrap";
+  html+="<div style='overflow-x:auto'><table style='width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border:1px solid var(--gray-border)'><colgroup>"+COLS.map(function(c){return "<col style='width:"+c[2]+"'>";}).join('')+"</colgroup><thead><tr>"+
+    COLS.map(function(c){return "<th style='"+th+";text-align:"+c[1]+"'>"+c[0]+"</th>";}).join('')+"</tr></thead><tbody>";
   if(!rows.length) html+="<tr><td colspan='9' style='padding:24px;text-align:center;color:#9CA3AF;font-size:13px'>사용내역이 없어요</td></tr>";
-  var td="padding:6px 8px;border-bottom:1px solid #f3f4f6;font-size:12px";
+  var td="padding:6px 8px;border-bottom:1px solid #f3f4f6;font-size:12px;overflow:hidden;text-overflow:ellipsis";
   rows.forEach(function(o){
     var x=o.x, ci=cards.findIndex(function(c){return c.card===x.card;});
     var chip=ci===1?"background:var(--lime-light);color:var(--lime-dark)":"background:var(--navy-light);color:var(--navy)";
