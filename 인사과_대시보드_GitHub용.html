@@ -3338,11 +3338,11 @@ function renderDeptFee(){
   cards.forEach(function(c){ dfExpOf(dfYear,c.card).forEach(function(x,i){ rows.push({x:x,no:i+1}); }); });
   if(dfCard!=='전체') rows=rows.filter(function(o){return o.x.card===dfCard;});
   else { rows.sort(function(a,b){ return (a.x.date||'').localeCompare(b.x.date||''); }); rows.forEach(function(o,i){ o.no=i+1; }); }
-  var COLS=[["연번","center","5%"],["사용날짜","left","9%"],["카드","center","7%"],["품명","left","8%"],["사용처","left","12%"],["사용내역","left","20%"],["사용금액","right","15%"],["비고","left","17%"],["","center","7%"]];
+  var COLS=[["연번","center","5%"],["사용날짜","left","9%"],["카드","center","7%"],["품명","left","8%"],["사용처","left","12%"],["사용내역","left","16%"],["사용금액","right","8%"],["","left","11%"],["비고","left","17%"],["","center","7%"]];
   var th="padding:6px 8px;font-size:11px;background:var(--navy);color:#fff;white-space:nowrap";
   html+="<div style='overflow-x:auto'><table style='width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;border:1px solid var(--gray-border)'><colgroup>"+COLS.map(function(c){return "<col style='width:"+c[2]+"'>";}).join('')+"</colgroup><thead><tr>"+
-    COLS.map(function(c){return "<th style='"+th+";text-align:"+c[1]+(c[0]==="사용금액"?";padding-right:56px":"")+"'>"+c[0]+"</th>";}).join('')+"</tr></thead><tbody>";
-  if(!rows.length) html+="<tr><td colspan='9' style='padding:24px;text-align:center;color:#9CA3AF;font-size:13px'>사용내역이 없어요</td></tr>";
+    COLS.map(function(c){return "<th style='"+th+";text-align:"+c[1]+"'>"+c[0]+"</th>";}).join('')+"</tr></thead><tbody>";
+  if(!rows.length) html+="<tr><td colspan='10' style='padding:24px;text-align:center;color:#9CA3AF;font-size:13px'>사용내역이 없어요</td></tr>";
   var td="padding:6px 8px;border-bottom:1px solid #f3f4f6;font-size:12px;overflow:hidden;text-overflow:ellipsis";
   rows.forEach(function(o){
     var x=o.x, ci=cards.findIndex(function(c){return c.card===x.card;});
@@ -3352,7 +3352,7 @@ function renderDeptFee(){
       "<td style='"+td+";text-align:center'><span style='font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;"+chip+"'>"+escapeHtml(x.card)+"</span></td>"+
       "<td style='"+td+"'>"+escapeHtml(x.item)+"</td><td style='"+td+"'>"+escapeHtml(x.vendor)+"</td>"+
       "<td style='"+td+"'>"+(x.detail?escapeHtml(x.detail):"<span style='color:#CBD5E1'>미입력</span>")+"</td>"+
-      "<td style='"+td+";text-align:right;white-space:nowrap;padding-right:56px'>"+dfN(x.amount)+"</td>"+
+      "<td style='"+td+";text-align:right;white-space:nowrap'>"+dfN(x.amount)+"</td><td style='"+td+"'></td>"+
       "<td style='"+td+";color:var(--text-muted)'>"+escapeHtml(x.note)+"</td>"+
       "<td style='"+td+";white-space:nowrap'><button onclick=\"dfOpenForm('"+x.id+"')\" style='background:none;border:none;cursor:pointer;font-size:12px'>✏️</button><button onclick=\"dfDelete('"+x.id+"')\" style='background:none;border:none;color:#DC2626;cursor:pointer;font-size:12px'>✕</button></td></tr>";
   });
