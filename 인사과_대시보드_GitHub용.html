@@ -219,6 +219,7 @@ tr.ot-mh td{background:#E8EEF6;border-top:1px solid #D8DFE8;padding:9px 10px;fon
   <div class="nav-item" onclick="switchNav('oncall',this)"><span class="nav-icon">🩺</span>당직의 급여계산기</div>
   <div class="nav-item" onclick="switchNav('workdays',this)"><span class="nav-icon">🧮</span>치료과 근무일수</div>
   <div class="nav-item" onclick="switchNav('overtime',this)"><span class="nav-icon">⏱</span>시간외근무</div>
+  <div class="nav-item" onclick="switchNav('deptfee',this)"><span class="nav-icon">💳</span>부서관리비</div>
 
   <div class="nav-divider"></div>
   <div class="nav-item" onclick="switchNav('annual',this)"><span class="nav-icon">📅</span>연간중요일정</div>
@@ -410,6 +411,46 @@ tr.ot-mh td{background:#E8EEF6;border-top:1px solid #D8DFE8;padding:9px 10px;fon
 
   <!-- 기숙사 현황 -->
   
+<div id="pane-deptfee" class="pane">
+  <div class="card">
+    <div class="card-head"><span class="card-title">💳 부서관리비</span>
+      <div class="card-actions">
+        <select id="df-year" onchange="dfSetYear(this.value)" style="padding:4px 8px;border:1px solid var(--gray-border);border-radius:6px;font-size:12px;font-family:inherit"></select>
+        <button class="btn" onclick="dfOpenBudget()">⚙ 예산 설정</button>
+        <button class="btn" onclick="dfExportExcel()" style="border-color:#059669;color:#047857">🖨 엑셀</button>
+        <button class="btn lime" onclick="dfOpenForm()">+ 사용내역 추가</button>
+      </div>
+    </div>
+    <div id="df-body"></div>
+  </div>
+</div>
+<div class="overlay" id="df-form-overlay">
+  <div class="modal" style="width:460px">
+    <h3 id="df-form-title">사용내역 추가</h3>
+    <input type="hidden" id="df-f-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="field" style="margin:0"><label>카드</label><select id="df-f-card"></select></div>
+      <div class="field" style="margin:0"><label>사용날짜</label><input type="date" id="df-f-date"></div>
+      <div class="field" style="margin:0"><label>품명</label><input type="text" id="df-f-item" list="df-items" placeholder="예: 음료"><datalist id="df-items"><option>음료</option><option>식사</option><option>케익</option><option>쿠키세트</option></datalist></div>
+      <div class="field" style="margin:0"><label>사용처</label><input type="text" id="df-f-vendor" placeholder="예: 유노이아"></div>
+      <div class="field" style="margin:0;grid-column:1/3"><label>사용내역 (모르면 비워두세요)</label><input type="text" id="df-f-detail"></div>
+      <div class="field" style="margin:0"><label>사용금액</label><input type="number" id="df-f-amount" min="0" step="100"></div>
+      <div class="field" style="margin:0"><label>비고 (참석자 등)</label><input type="text" id="df-f-note"></div>
+    </div>
+    <div class="modal-actions" style="margin-top:14px"><button class="btn" onclick="dfCloseForm()">취소</button><button class="btn lime" onclick="dfSave()">💾 저장</button></div>
+  </div>
+</div>
+<div class="overlay" id="df-budget-overlay">
+  <div class="modal" style="width:420px">
+    <h3 id="df-budget-title">예산 설정</h3>
+    <div class="field"><label>직책 (엑셀 상단 "직책 :" 옆에 표시)</label><input type="text" id="df-b-owner" placeholder="예: 김재용 과장"></div>
+    <div style="font-size:12px;font-weight:700;color:var(--navy);margin:6px 0">카드별 예산</div>
+    <div id="df-b-list"></div>
+    <button class="btn" onclick="dfAddBudgetRow()" style="margin:6px 0 12px">+ 카드 추가</button>
+    <div class="modal-actions"><button class="btn" onclick="document.getElementById('df-budget-overlay').classList.remove('open')">취소</button><button class="btn lime" onclick="dfSaveBudget()">💾 저장</button></div>
+  </div>
+</div>
+
 <div id="pane-overtime" class="pane">
   <div class="card">
     <div class="card-head"><span class="card-title">⏱ 시간외근무</span>
@@ -1239,7 +1280,7 @@ var PALETTE=["#44546E","#2563EB","#5C8A1E","#7C3AED","#D97706","#DC2626","#0891B
 var members=JSON.parse(localStorage.getItem("hr_members")||"null")||[{name:"김재용",role:"인사과장",color:"#44546E"},{name:"배지은",role:"주임",color:"#2563EB"},{name:"공지현",role:"주임",color:"#5C8A1E"},{name:"최필상",role:"사원",color:"#7C3AED"}];
 var curMonth={y:TODAY.getFullYear(),m:TODAY.getMonth()};
 var curForm="daily",editMemberIdx=null,editIdx=null;
-var data={daily:[],project:[],task:[],leave:[],recruit:[],dormitory:[],duties:[],staff:[],annual:[],staffLeaves:[],others:[],rotationAnnex:[],oncallDoctors:[],oncallSchedule:[],monthlyHeadcountManual:[],workdaysSaved:[],hrEvents:[],wdAdminTags:[],directives:[],overtime:[],notices:[]};
+var data={daily:[],project:[],task:[],leave:[],recruit:[],dormitory:[],duties:[],staff:[],annual:[],staffLeaves:[],others:[],rotationAnnex:[],oncallDoctors:[],oncallSchedule:[],monthlyHeadcountManual:[],workdaysSaved:[],hrEvents:[],wdAdminTags:[],directives:[],overtime:[],notices:[],deptExpense:[],deptBudget:[]};
 var dismissedAlerts=[];
 var isEditing=false; // 입력 중 동기화 방지 플래그
 (function(){try{var b=localStorage.getItem("hr_data_backup");if(b){var p=JSON.parse(b);if(p.daily)data.daily=p.daily;if(p.project)data.project=p.project;if(p.task)data.task=p.task;if(p.leave)data.leave=p.leave;if(p.recruit)data.recruit=p.recruit;if(p.dormitory)data.dormitory=p.dormitory;if(p.staff&&p.staff.length)data.staff=p.staff;if(p.directives)data.directives=p.directives;if(p.overtime)data.overtime=p.overtime;if(p.notices)data.notices=p.notices;if(p.dismissed&&p.dismissed.length)dismissedAlerts=p.dismissed;}}catch(e){}})();
@@ -1545,7 +1586,7 @@ function syncEarlyApply(st,ad,dv){
 // 지금 보고 있는 화면에 필요한 탭 (빠른 동기화용)
 function syncWantTabs(){
   var p=document.querySelector('.pane.active'), id=p?p.id.replace('pane-',''):'daily';
-  var m={notice:['notices'],daily:['daily'],weekly:['daily'],project:['project','task'],recruit:['recruit'],overtime:['overtime'],
+  var m={notice:['notices'],daily:['daily'],weekly:['daily'],project:['project','task'],recruit:['recruit'],overtime:['overtime'],deptfee:['dept_expense','dept_budget'],
     staff:['staff','staff_leaves','leave'],dormitory:['dormitory'],hrinfo:['hr_events'],workdays:['staff','staff_leaves','wd_admin_tags','workdays_saved'],annual:['annual'],duties:['duties']};
   return m[id]||['daily','leave'];
 }
@@ -1566,7 +1607,7 @@ async function syncAll(mode){if(isEditing){setSyncStatus("ok","● 입력 중 (�
       cs("daily"),cs("project"),cs("leave"),cs("task"),
       cs("recruit"),cs("dormitory",1),cs("duties",1),cs("annual",1),
       cs("staff_leaves",1),cs("others",1),cs("rotation_annex",1),cs("oncall_doctors",1),
-      cs("oncall_schedule",1),cs("monthly_headcount_manual",1),cs("workdays_saved",1),cs("hr_events",1),cs("wd_admin_tags",1),cs("overtime"),cs("notices")
+      cs("oncall_schedule",1),cs("monthly_headcount_manual",1),cs("workdays_saved",1),cs("hr_events",1),cs("wd_admin_tags",1),cs("overtime"),cs("notices"),cs("dept_expense",1),cs("dept_budget",1)
     ]);
     if(syncStale(wmark)){ syncRunning=false; setTimeout(syncAll,3000); return; }
     var results=[rest[0],rest[1],rest[2],rest[3],rest[4],rest[5],rest[6],core[0],core[1],rest[7],rest[8],rest[9],rest[10],rest[11],rest[12],rest[13],rest[14],rest[15],rest[16],core[2]];
@@ -1603,6 +1644,9 @@ async function syncAll(mode){if(isEditing){setSyncStatus("ok","● 입력 중 (�
     if(Array.isArray(dv)) data.directives=dvLoadRows(dv);
     if(Array.isArray(rest[17])){ data.overtime=otLoadRows(rest[17]); otSeedSync(rest[17]); }
     if(Array.isArray(rest[18])){ data.notices=ntLoadRows(rest[18]); }
+    if(Array.isArray(rest[19])){ data.deptExpense=dfLoadExpense(rest[19]); }
+    if(Array.isArray(rest[20])){ data.deptBudget=dfLoadBudget(rest[20]); }
+    try{ var dp=document.getElementById('pane-deptfee'); if(dp&&dp.classList.contains('active')) renderDeptFee(); }catch(e){}
     var fwat=filterRows(wat,"wd_admin_tags").map(function(r){return normalizeRow(r,"wd_admin_tags");});
     if(fwat.length||!data.wdAdminTags.length) data.wdAdminTags=fwat;
     var fhe=filterRows(he,"hr_events").map(function(r){return normalizeRow(r,"hr_events");});
@@ -2205,7 +2249,7 @@ async function saveForm(){var btn=document.getElementById("save-btn");if(btn.dis
     return;
   }
   closeOverlay();renderAll();}
-function switchNav(name,el){document.querySelectorAll(".nav-item,.member-nav").forEach(function(n){n.classList.remove("active");});if(el)el.classList.add("active");document.querySelectorAll(".pane").forEach(function(p){p.classList.remove("active");});document.getElementById("pane-"+name).classList.add("active");if(name==="settings")renderMemberGrid();if(name==="library")libOpen();if(name==="staff")staffBirthLoad(true);if(name==="staff")renderStaff();if(name==="staff")renderStaff();if(name==="workdays"&&typeof wdInit==='function')wdInit();if(name==="calendar")renderCalendar();
+function switchNav(name,el){document.querySelectorAll(".nav-item,.member-nav").forEach(function(n){n.classList.remove("active");});if(el)el.classList.add("active");document.querySelectorAll(".pane").forEach(function(p){p.classList.remove("active");});document.getElementById("pane-"+name).classList.add("active");if(name==="settings")renderMemberGrid();if(name==="library")libOpen();if(name==="deptfee")dfOpen();if(name==="staff")staffBirthLoad(true);if(name==="staff")renderStaff();if(name==="staff")renderStaff();if(name==="workdays"&&typeof wdInit==='function')wdInit();if(name==="calendar")renderCalendar();
   if(name==="recruit")renderRecruit();
   if(name==="duties")renderDuties();
   if(name==="dormitory")renderDormitory();if(name==="project")renderProject();if(name==="weekly"){renderWeeklySelect();renderWeekly();}
@@ -3202,6 +3246,267 @@ async function sanjaeMake(){
 
 // ── 공지사항 (마감일 임박 카드 + 고정 공지) ──
 var ntOpen={}, ntQ=Promise.resolve(), ntPage=1, NT_PER_PAGE=9;
+// ── 부서관리비 ──
+var dfYear=null, dfCard='전체', dfQ=Promise.resolve(), dfBudgetRows=[];
+function dfQueue(fn){ writeBegin(); var run=dfQ.then(fn).catch(function(e){ try{console.error(e);}catch(_){} }).then(function(){ writeEnd(); }); dfQ=run; return run; }
+function dfLoadExpense(rows){
+  return filterRows(rows,'dept_expense').map(function(r){
+    return {id:String(r.id),card:String(r.card===undefined||r.card===null?'':r.card).trim(),date:normalizeDateStr(r.date),item:String(r.item||''),vendor:String(r.vendor||''),detail:String(r.detail||''),amount:Number(String(r.amount===undefined||r.amount===null?'':r.amount).replace(/,/g,''))||0,note:String(r.note||'')};
+  });
+}
+function dfLoadBudget(rows){
+  return filterRows(rows,'dept_budget').map(function(r){
+    return {id:String(r.id),year:parseInt(r.year)||0,card:String(r.card===undefined||r.card===null?'':r.card).trim(),budget:Number(String(r.budget===undefined||r.budget===null?'':r.budget).replace(/,/g,''))||0,owner:String(r.owner||'')};
+  });
+}
+function dfExpRow(x){ return [x.id,x.card,x.date||'',x.item||'',x.vendor||'',x.detail||'',x.amount||0,x.note||'']; }
+function dfBudRow(x){ return [x.id,x.year,x.card,x.budget||0,x.owner||'']; }
+function dfN(n){ return (Number(n)||0).toLocaleString('ko-KR'); }
+function dfYearOf(x){ return parseInt((x.date||'').slice(0,4))||0; }
+function dfYears(){
+  var set={}, cur=new Date().getFullYear(); set[cur]=true;
+  (data.deptExpense||[]).forEach(function(x){ var y=dfYearOf(x); if(y) set[y]=true; });
+  (data.deptBudget||[]).forEach(function(b){ if(b.year) set[b.year]=true; });
+  return Object.keys(set).map(Number).sort(function(a,b){return b-a;});
+}
+function dfCards(year){
+  var cards=[], seen={};
+  (data.deptBudget||[]).filter(function(b){return b.year===year;}).sort(function(a,b){return String(a.card).localeCompare(String(b.card));}).forEach(function(b){ if(!seen[b.card]){ seen[b.card]=1; cards.push({card:b.card,budget:b.budget,bid:b.id}); } });
+  (data.deptExpense||[]).forEach(function(x){ if(dfYearOf(x)===year&&x.card&&!seen[x.card]){ seen[x.card]=1; cards.push({card:x.card,budget:0,bid:''}); } });
+  return cards;
+}
+function dfOwner(year){
+  var b=(data.deptBudget||[]).find(function(r){return r.year===year&&r.owner;});
+  return b?b.owner:'';
+}
+function dfExpOf(year,card){
+  return (data.deptExpense||[]).map(function(x,i){ return {x:x,i:i}; }).filter(function(o){ return dfYearOf(o.x)===year&&(!card||o.x.card===card); })
+    .sort(function(a,b){ return (a.x.date||'').localeCompare(b.x.date||'')||(a.i-b.i); }).map(function(o){return o.x;});
+}
+function dfSetYear(v){ dfYear=parseInt(v); dfCard='전체'; renderDeptFee(); }
+function dfSetCard(c){ dfCard=c; renderDeptFee(); }
+var dfPolling=false;
+async function dfOpen(){
+  renderDeptFee();
+  if(dfPolling||syncRunning||writePending>0) return;
+  dfPolling=true; var mark=writeSeq;
+  try{
+    var r=await Promise.all([callScript({tab:'dept_expense'}),callScript({tab:'dept_budget'})]);
+    if(!syncStale(mark)){
+      if(Array.isArray(r[0])) data.deptExpense=dfLoadExpense(r[0]);
+      if(Array.isArray(r[1])) data.deptBudget=dfLoadBudget(r[1]);
+      renderDeptFee();
+    }
+  }catch(e){}
+  dfPolling=false;
+}
+function renderDeptFee(){
+  var body=document.getElementById('df-body'); if(!body) return;
+  var years=dfYears();
+  if(!dfYear||years.indexOf(dfYear)<0) dfYear=years[0];
+  var sel=document.getElementById('df-year');
+  sel.innerHTML=years.map(function(y){ return '<option value="'+y+'"'+(y===dfYear?' selected':'')+'>'+y+'년</option>'; }).join('');
+  var cards=dfCards(dfYear);
+  if(!cards.length){
+    body.innerHTML="<div style='padding:30px;text-align:center;color:#9CA3AF;font-size:13px'>"+dfYear+"년 카드·예산이 아직 없어요.<br><br><button class='btn lime' onclick='dfOpenBudget()'>⚙ 예산 설정하기</button></div>";
+    return;
+  }
+  if(dfCard!=='전체'&&!cards.some(function(c){return c.card===dfCard;})) dfCard='전체';
+  var totBud=0,totUsed=0,html="<div style='display:grid;grid-template-columns:repeat("+(cards.length+1)+",1fr);gap:12px;margin:14px'>";
+  cards.forEach(function(c){
+    var used=dfExpOf(dfYear,c.card).reduce(function(a,x){return a+(x.amount||0);},0), bal=c.budget-used, pct=c.budget?Math.min(100,Math.round(used/c.budget*100)):0;
+    totBud+=c.budget; totUsed+=used;
+    var warn=c.budget&&bal<=c.budget*0.1, neg=bal<0;
+    html+="<div style='background:#fff;border:1px solid var(--gray-border);border-radius:10px;padding:12px 16px'>"+
+      "<div style='font-size:11px;color:var(--text-muted)'>"+escapeHtml(c.card)+" 카드 <span style='color:#9CA3AF'>(예산 "+dfN(c.budget)+")</span></div>"+
+      "<div style='font-size:20px;font-weight:700;margin:3px 0;color:"+(neg?"#DC2626":"var(--navy)")+"'>"+dfN(bal)+"원</div>"+
+      "<div style='height:6px;background:var(--gray-light);border-radius:3px;overflow:hidden'><i style='display:block;height:100%;width:"+pct+"%;background:"+(warn||neg?"#F59E0B":"var(--lime)")+"'></i></div>"+
+      "<div style='font-size:11px;color:var(--text-muted);margin-top:5px'>사용 "+dfN(used)+"원 · 잔액</div></div>";
+  });
+  var tpct=totBud?Math.min(100,Math.round(totUsed/totBud*100)):0;
+  html+="<div style='background:var(--navy);border:1px solid var(--navy);color:#fff;border-radius:10px;padding:12px 16px'><div style='font-size:11px;color:#cbd5e1'>합계 <span style='opacity:.8'>(총예산 "+dfN(totBud)+")</span></div><div style='font-size:20px;font-weight:700;margin:3px 0;color:var(--lime)'>"+dfN(totBud-totUsed)+"원</div><div style='height:6px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden'><i style='display:block;height:100%;width:"+tpct+"%;background:var(--lime)'></i></div><div style='font-size:11px;color:#cbd5e1;margin-top:5px'>사용 "+dfN(totUsed)+"원 · 잔액</div></div></div>";
+  // 필터
+  html+="<div style='display:flex;gap:6px;margin:0 14px 8px'>"+['전체'].concat(cards.map(function(c){return c.card;})).map(function(c){
+    var on=(c===dfCard);
+    return "<button onclick=\"dfSetCard('"+c+"')\" style='border:1px solid "+(on?"var(--navy)":"var(--gray-border)")+";background:"+(on?"var(--navy)":"#fff")+";color:"+(on?"#fff":"var(--text-muted)")+";border-radius:14px;padding:3px 12px;font-size:12px;cursor:pointer;font-family:inherit'>"+escapeHtml(c)+"</button>";
+  }).join('')+"</div>";
+  // 표 (연번은 카드별로 1부터 — 엑셀과 동일)
+  var rows=[];
+  cards.forEach(function(c){ dfExpOf(dfYear,c.card).forEach(function(x,i){ rows.push({x:x,no:i+1}); }); });
+  if(dfCard!=='전체') rows=rows.filter(function(o){return o.x.card===dfCard;});
+  else { rows.sort(function(a,b){ return (a.x.date||'').localeCompare(b.x.date||''); }); rows.forEach(function(o,i){ o.no=i+1; }); }
+  var th="padding:6px 8px;font-size:11px;background:var(--navy);color:#fff;text-align:center;white-space:nowrap";
+  html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--gray-border)'><thead><tr>"+
+    ["연번","사용날짜","카드","품명","사용처","사용내역","사용금액","비고",""].map(function(h){return "<th style='"+th+"'>"+h+"</th>";}).join('')+"</tr></thead><tbody>";
+  if(!rows.length) html+="<tr><td colspan='9' style='padding:24px;text-align:center;color:#9CA3AF;font-size:13px'>사용내역이 없어요</td></tr>";
+  var td="padding:6px 8px;border-bottom:1px solid #f3f4f6;font-size:12px";
+  rows.forEach(function(o){
+    var x=o.x, ci=cards.findIndex(function(c){return c.card===x.card;});
+    var chip=ci===1?"background:var(--lime-light);color:var(--lime-dark)":"background:var(--navy-light);color:var(--navy)";
+    html+="<tr><td style='"+td+";text-align:center;color:#9CA3AF'>"+o.no+"</td>"+
+      "<td style='"+td+";white-space:nowrap'>"+(x.date?x.date.replace(/-/g,'.'):'')+"</td>"+
+      "<td style='"+td+";text-align:center'><span style='font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;"+chip+"'>"+escapeHtml(x.card)+"</span></td>"+
+      "<td style='"+td+"'>"+escapeHtml(x.item)+"</td><td style='"+td+"'>"+escapeHtml(x.vendor)+"</td>"+
+      "<td style='"+td+"'>"+(x.detail?escapeHtml(x.detail):"<span style='color:#CBD5E1'>미입력</span>")+"</td>"+
+      "<td style='"+td+";text-align:right;white-space:nowrap'>"+dfN(x.amount)+"</td>"+
+      "<td style='"+td+";color:var(--text-muted)'>"+escapeHtml(x.note)+"</td>"+
+      "<td style='"+td+";white-space:nowrap'><button onclick=\"dfOpenForm('"+x.id+"')\" style='background:none;border:none;cursor:pointer;font-size:12px'>✏️</button><button onclick=\"dfDelete('"+x.id+"')\" style='background:none;border:none;color:#DC2626;cursor:pointer;font-size:12px'>✕</button></td></tr>";
+  });
+  html+="</tbody></table></div>";
+  body.innerHTML=html;
+}
+function dfOpenForm(id){
+  var cards=dfCards(dfYear); if(!cards.length){ dfOpenBudget(); return; }
+  var x=id?(data.deptExpense||[]).find(function(r){return r.id===id;}):null;
+  document.getElementById('df-form-title').textContent=x?'사용내역 수정':'사용내역 추가';
+  document.getElementById('df-f-id').value=x?x.id:'';
+  var cs=document.getElementById('df-f-card');
+  var opts=cards.map(function(c){return c.card;}); if(x&&opts.indexOf(x.card)<0) opts.push(x.card);
+  cs.innerHTML=opts.map(function(c){return '<option>'+escapeHtml(c)+'</option>';}).join('');
+  var last=''; try{ last=localStorage.getItem('df_card')||''; }catch(e){}
+  cs.value=x?x.card:((dfCard!=='전체'&&opts.indexOf(dfCard)>=0)?dfCard:(opts.indexOf(last)>=0?last:opts[0]));
+  document.getElementById('df-f-date').value=x?x.date:ntToday();
+  document.getElementById('df-f-item').value=x?x.item:'';
+  document.getElementById('df-f-vendor').value=x?x.vendor:'';
+  document.getElementById('df-f-detail').value=x?x.detail:'';
+  document.getElementById('df-f-amount').value=x?x.amount:'';
+  document.getElementById('df-f-note').value=x?x.note:'';
+  document.getElementById('df-form-overlay').classList.add('open');
+}
+function dfCloseForm(){ document.getElementById('df-form-overlay').classList.remove('open'); }
+var DF_HINT="\n\n※ 구글시트에 'dept_expense' 탭이 있는지 확인해주세요. (1행: id, card, date, item, vendor, detail, amount, note)";
+function dfSave(){
+  var id=document.getElementById('df-f-id').value;
+  var rec={card:document.getElementById('df-f-card').value,date:document.getElementById('df-f-date').value,item:document.getElementById('df-f-item').value.trim(),vendor:document.getElementById('df-f-vendor').value.trim(),detail:document.getElementById('df-f-detail').value.trim(),amount:Number(document.getElementById('df-f-amount').value)||0,note:document.getElementById('df-f-note').value.trim()};
+  if(!rec.date){ alert('사용날짜를 입력해주세요.'); return; }
+  if(!rec.amount){ alert('사용금액을 입력해주세요.'); return; }
+  try{ localStorage.setItem('df_card',rec.card); }catch(e){}
+  dfCloseForm(); data.deptExpense=data.deptExpense||[];
+  if(id){
+    var x=data.deptExpense.find(function(r){return r.id===id;}); if(!x) return;
+    var prev=Object.assign({},x); Object.assign(x,rec); renderDeptFee();
+    dfQueue(async function(){
+      var row=dfExpRow(x), ok=await updateRowSafe('dept_expense',id,row); if(!ok) ok=await updateRowSafe('dept_expense',id,row);
+      if(!ok){ Object.assign(x,prev); renderDeptFee(); alert('⚠ 저장에 실패해서 되돌렸어요.'+(window._lastSaveErr?'\n\n[상세 원인] '+window._lastSaveErr:'')+DF_HINT); }
+    });
+  } else {
+    var nx=Object.assign({id:genId('de')},rec); data.deptExpense.push(nx); renderDeptFee();
+    dfQueue(async function(){
+      var row=dfExpRow(nx), res=await saveRow('dept_expense',row); if(!res.ok) res=await saveRow('dept_expense',row);
+      if(!res.ok){ data.deptExpense=data.deptExpense.filter(function(r){return r.id!==nx.id;}); renderDeptFee(); alert('⚠ 저장에 실패해서 되돌렸어요: '+(res.message||'')+DF_HINT); }
+    });
+  }
+}
+function dfDelete(id){
+  var x=(data.deptExpense||[]).find(function(r){return r.id===id;}); if(!x) return;
+  if(!confirm('['+(x.date||'')+' '+(x.vendor||'')+' '+dfN(x.amount)+'원] 내역을 삭제할까요?')) return;
+  var prev=data.deptExpense.slice(); data.deptExpense=prev.filter(function(r){return r.id!==id;}); renderDeptFee();
+  dfQueue(async function(){
+    var ok=await deleteRowSafe('dept_expense',id);
+    if(!ok){ data.deptExpense=prev; renderDeptFee(); alert('⚠ 삭제에 실패해서 되돌렸어요. 인터넷 연결을 확인하고 다시 시도해주세요.'); }
+  });
+}
+// ── 예산 설정 ──
+function dfOpenBudget(){
+  var yr=dfYear||new Date().getFullYear();
+  document.getElementById('df-budget-title').textContent=yr+'년 예산 설정';
+  var list=(data.deptBudget||[]).filter(function(b){return b.year===yr;});
+  var owner=dfOwner(yr);
+  if(!list.length){
+    var py=Math.max.apply(null,(data.deptBudget||[]).map(function(b){return b.year;}).filter(function(y){return y<yr;}).concat([0]));
+    dfBudgetRows=(data.deptBudget||[]).filter(function(b){return b.year===py;}).map(function(b){ return {id:'',card:b.card,budget:''}; });
+    if(!owner&&py) owner=dfOwner(py);
+  } else dfBudgetRows=list.map(function(b){ return {id:b.id,card:b.card,budget:b.budget}; });
+  if(!dfBudgetRows.length) dfBudgetRows=[{id:'',card:'',budget:''}];
+  document.getElementById('df-b-owner').value=owner;
+  dfRenderBudgetRows();
+  document.getElementById('df-budget-overlay').classList.add('open');
+}
+function dfRenderBudgetRows(){
+  document.getElementById('df-b-list').innerHTML=dfBudgetRows.map(function(r,i){
+    return "<div style='display:flex;gap:8px;margin-bottom:6px'><input type='text' value='"+escapeHtml(r.card)+"' placeholder='카드 이름 (예: 5240)' oninput='dfBudgetRows["+i+"].card=this.value' style='flex:1'>"+
+      "<input type='number' value='"+(r.budget===''?'':r.budget)+"' placeholder='예산 (원)' oninput='dfBudgetRows["+i+"].budget=this.value' style='flex:1'></div>";
+  }).join('');
+}
+function dfAddBudgetRow(){ dfBudgetRows.push({id:'',card:'',budget:''}); dfRenderBudgetRows(); }
+function dfSaveBudget(){
+  var yr=dfYear||new Date().getFullYear(), owner=document.getElementById('df-b-owner').value.trim();
+  var rows=dfBudgetRows.map(function(r){ return {id:r.id,card:String(r.card).trim(),budget:Number(r.budget)||0}; }).filter(function(r){return r.card;});
+  if(!rows.length){ alert('카드를 하나 이상 입력해주세요.'); return; }
+  var names={}; for(var i=0;i<rows.length;i++){ if(names[rows[i].card]){ alert('같은 카드 이름이 두 번 있어요: '+rows[i].card); return; } names[rows[i].card]=1; }
+  document.getElementById('df-budget-overlay').classList.remove('open');
+  data.deptBudget=data.deptBudget||[];
+  var hint="\n\n※ 구글시트에 'dept_budget' 탭이 있는지 확인해주세요. (1행: id, year, card, budget, owner)";
+  var snapshot=data.deptBudget.map(function(b){return Object.assign({},b);});
+  var toSave=[];
+  rows.forEach(function(r){
+    if(r.id){ var b=data.deptBudget.find(function(x){return x.id===r.id;}); if(b){ b.card=r.card; b.budget=r.budget; b.owner=owner; toSave.push({b:b,isNew:false}); } }
+    else { var nb={id:genId('db'),year:yr,card:r.card,budget:r.budget,owner:owner}; data.deptBudget.push(nb); toSave.push({b:nb,isNew:true}); }
+  });
+  // 예산 설정에서 안 건드린 같은 해 다른 행에도 직책 반영
+  data.deptBudget.forEach(function(b){ if(b.year===yr&&b.owner!==owner&&!toSave.some(function(t){return t.b===b;})){ b.owner=owner; toSave.push({b:b,isNew:false}); } });
+  renderDeptFee();
+  dfQueue(async function(){
+    for(var k=0;k<toSave.length;k++){
+      var t=toSave[k], row=dfBudRow(t.b), okk;
+      if(t.isNew){ var res=await saveRow('dept_budget',row); if(!res.ok) res=await saveRow('dept_budget',row); okk=res.ok; }
+      else { okk=await updateRowSafe('dept_budget',t.b.id,row); if(!okk) okk=await updateRowSafe('dept_budget',t.b.id,row); }
+      if(!okk){ data.deptBudget=snapshot; renderDeptFee(); alert('⚠ 예산 저장에 실패했어요. 일부만 저장됐을 수 있으니 새로고침해서 확인해주세요.'+hint); return; }
+    }
+  });
+}
+// ── 엑셀 출력: 카드마다 탭 1개, 기존 양식 그대로 ──
+async function dfExportExcel(){
+  if(typeof ExcelJS==='undefined'){ alert('엑셀 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침 후 다시 시도해주세요.'); return; }
+  var cards=dfCards(dfYear); if(!cards.length){ alert('출력할 카드가 없어요. 먼저 예산 설정을 해주세요.'); return; }
+  var wb=new ExcelJS.Workbook(), owner=dfOwner(dfYear);
+  cards.forEach(function(c){ dfBuildSheet(wb,c,owner); });
+  var buf=await wb.xlsx.writeBuffer(), blob=new Blob([buf],{type:'application/octet-stream'}), url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download='부서관리비_'+dfYear+'.xlsx'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+function dfBuildSheet(wb,c,owner){
+  var name=('부서관리비사용내역('+c.card+')').replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31);
+  var ws=wb.addWorksheet(name,{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:0.709,right:0.709,top:0.591,bottom:0.591,header:0.3,footer:0.3}},views:[{showGridLines:true}]});
+  [5.75,13.875,16.25,20.125,43.125,15.625,35.875].forEach(function(w,i){ ws.getColumn(i+1).width=w; });
+  var F='맑은 고딕', ACC='_-* #,##0_-;\\-* #,##0_-;_-* "-"_-;_-@_-';
+  var thin={style:'thin'},hair={style:'hair'},dbl={style:'double'};
+  ws.mergeCells('A1:G1'); var t=ws.getCell('A1'); t.value='인사과 부서관리비 사용내역'; t.font={name:F,size:13}; t.alignment={horizontal:'center',vertical:'middle'};
+  [1,2,3].forEach(function(r){ ws.getRow(r).height=27; });
+  ws.getCell('A3').value='직책 : '; ws.getCell('A3').font={name:F,size:11}; ws.getCell('A3').alignment={vertical:'middle'};
+  ws.getCell('B3').value=owner||''; ws.getCell('B3').font={name:F,size:11}; ws.getCell('B3').alignment={vertical:'middle'};
+  ws.getCell('G3').value='(단위 : 원)'; ws.getCell('G3').font={name:F,size:9}; ws.getCell('G3').alignment={horizontal:'right',vertical:'middle'};
+  ['연번','사용날짜','품명','사용처','사용내역','사용금액','비고'].forEach(function(h,i){
+    var cell=ws.getCell(4,i+1); cell.value=h; cell.font={name:F,size:9}; cell.alignment={horizontal:'center',vertical:'middle'};
+    cell.border={left:i===0?thin:hair,right:i===6?thin:hair,top:thin,bottom:dbl};
+  });
+  ws.getRow(4).height=24.95;
+  var list=dfExpOf(dfYear,c.card), r=5;
+  list.forEach(function(x,i){
+    var vals=[i+1,(x.date||'').replace(/-/g,'.'),x.item,x.vendor,x.detail,x.amount,x.note];
+    vals.forEach(function(v,k){
+      var cell=ws.getCell(r,k+1); cell.value=(v===''?null:v); cell.font={name:F,size:9};
+      cell.alignment=k===5?{vertical:'middle'}:{horizontal:'center',vertical:'middle'};
+      if(k===5) cell.numFmt=ACC;
+      cell.border={left:k===0?thin:hair,right:k===6?thin:hair,top:i===0?dbl:hair,bottom:hair};
+    });
+    ws.getRow(r).height=24.95; r++;
+  });
+  var first=5, last=Math.max(r-1,5), sumRow=r, total=list.reduce(function(a,x){return a+(x.amount||0);},0);
+  ws.mergeCells(sumRow,1,sumRow,5);
+  for(var k=1;k<=7;k++){ var cell=ws.getCell(sumRow,k); cell.font={name:F,size:9}; cell.border={left:k===1?thin:undefined,right:k===7?thin:(k===6?hair:undefined),top:thin,bottom:thin}; }
+  ws.getCell(sumRow,1).value='합계'; ws.getCell(sumRow,1).alignment={horizontal:'center',vertical:'middle'};
+  var sc=ws.getCell(sumRow,6); sc.value={formula:'SUM(F'+first+':F'+last+')',result:total}; sc.numFmt=ACC; sc.alignment={vertical:'middle'};
+  ws.getRow(sumRow).height=24.95; ws.getRow(sumRow+1).height=12;
+  var bRow=sumRow+2, rRow=sumRow+3;
+  [[bRow,'총예산',c.budget,false],[rRow,'잔액',{formula:'F'+bRow+'-F'+sumRow,result:c.budget-total},true]].forEach(function(o){
+    var lc=ws.getCell(o[0],5), vc=ws.getCell(o[0],6);
+    lc.value=o[1]; vc.value=o[2];
+    [lc,vc].forEach(function(cl){ cl.font={name:F,size:9}; cl.numFmt=ACC; cl.border={left:thin,right:thin,top:thin,bottom:thin}; });
+    lc.alignment={horizontal:'right',vertical:'middle'}; vc.alignment={vertical:'middle'};
+    ws.getRow(o[0]).height=24.95;
+  });
+  ws.pageSetup.printArea='A1:G'+rRow;
+}
 function ntToday(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function ntLoadRows(rows){
   return filterRows(rows,'notices').map(function(r){
